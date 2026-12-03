@@ -73,6 +73,23 @@ h1 .h1-sub{font-size:.62em;color:var(--ivory-dim);font-weight:600;margin-left:6p
 .up.ut{background:rgba(255,212,71,.18);border-left-color:#ffd447}
 .up.ut .n{color:#ffd447}
 .pr.ut{background:linear-gradient(170deg,#fff6d1,#ffe58a);box-shadow:0 0 0 3px #ffd447}
+.vs-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:720px){.vs-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vs-card{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.vs-card .k{font-size:12px;color:var(--ivory-dim);letter-spacing:.05em}
+.vs-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:baseline;margin-top:4px}
+.vs-pair .u{font:500 28px var(--f-num);color:#ffd447;text-align:left}
+.vs-pair .r{font:500 28px var(--f-num);color:#f28b82;text-align:right}
+.vs-pair .x{font-size:11px;color:var(--ivory-dim)}
+.vs-diff{font-size:12px;margin-top:2px}
+.vs-names{display:grid;grid-template-columns:1fr 1fr;font-size:11px;color:var(--ivory-dim)}
+.vs-names span:last-child{text-align:right}
+table.vs th.u,table.vs td.u{color:#ffd447}
+table.vs th.r,table.vs td.r{color:#f28b82}
+.tl{margin-top:16px;overflow-x:auto}
+.tl svg text{font:11px var(--f-num)}
+.vs-legend{display:flex;gap:14px;font-size:12px;color:var(--ivory-dim);margin-top:6px}
+.vs-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
 .rtile.me{background:linear-gradient(160deg,#ffe58a,#f4c542);box-shadow:0 0 0 2px #ffd447}
 @media (max-width:760px){.ut-in{grid-template-columns:1fr}}
 .sub{color:var(--ivory-dim);font-size:13px}
@@ -179,13 +196,22 @@ svg text{fill:var(--ivory-dim);font:11px var(--f-num)}
 
 <div class="wrap">
   <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-view="vs" id="tab-vs">♛ UT vs 市政</button>
     <button class="tab" role="tab" data-view="daily" id="tab-daily">♠ 每日場次</button>
     <button class="tab" role="tab" data-view="calendar" id="tab-calendar">♦ 賽事月曆</button>
     <button class="tab" role="tab" data-view="promos" id="tab-promos">♣ 優惠活動</button>
     <button class="tab" role="tab" data-view="trend" id="tab-trend">♥ 每日趨勢</button>
   </nav>
 
-  <section class="panel" id="view-daily" role="tabpanel">
+  <section class="panel" id="view-vs" role="tabpanel">
+    <div class="row" style="justify-content:space-between">
+      <div><h2>UT Poker vs 市政華人</h2></div>
+      <label class="row" style="gap:8px">營業日 <select id="vsSel"></select></label>
+    </div>
+    <div id="vsBody"><div class="msg"><b>洗牌中…</b>正在讀取「場次明細」</div></div>
+  </section>
+
+  <section class="panel" id="view-daily" role="tabpanel" hidden>
     <div class="row" style="justify-content:space-between">
       <div><h2>每日場次對標</h2></div>
       <label class="row" style="gap:8px">營業日 <select id="daySel"></select></label>
@@ -391,6 +417,72 @@ function renderDaily(){
   body.replaceChildren(...parts);
 }
 
+function renderVs(){
+  const body=document.getElementById("vsBody"), sel=document.getElementById("vsSel");
+  const RIVAL="市政華人";
+  if (state.errors.games) { body.replaceChildren(errorBox(state.errors.games, ()=>loadOnce("games"))); return; }
+  if (!state.games) return;
+  const days=[...new Set(state.games.filter(g=>g.assoc===ME||g.assoc===RIVAL).map(g=>g.day).filter(Boolean))].sort().reverse();
+  if (!days.length){ body.replaceChildren(el("div",{class:"msg"},el("b",{},"還沒有資料"))); return; }
+  if (!state.vsDay || !days.includes(state.vsDay)) state.vsDay = days.find(d=>state.games.some(g=>g.day===d&&g.assoc===ME)) || days[0];
+  sel.replaceChildren(...days.map(d=>el("option",{value:d, selected:d===state.vsDay?"":null}, d+"（"+"日一二三四五六"[new Date(d+"T00:00:00").getDay()]+"）")));
+  const num=v=>{const n=parseFloat(v); return isNaN(n)?0:n;};
+  const G=a=>state.games.filter(x=>x.day===state.vsDay&&x.assoc===a);
+  const u=G(ME), r=G(RIVAL);
+  const hasE=list=>list.some(x=>x.entries!=="");
+  const sumE=list=>list.reduce((t,x)=>t+num(x.entries),0);
+  const sumT=list=>list.reduce((t,x)=>t+num(x.tables),0);
+  const fmtV=(list,f)=>hasE(list)?f(list):null;
+  const pair=(k,uv,rv,unit)=>{
+    let diff="";
+    if (uv!=null && rv!=null){ const d=Math.round((uv-rv)*10)/10; diff = d===0?"打平":(d>0?"UT 多 "+d+unit:"UT 少 "+(-d)+unit); }
+    return el("div",{class:"vs-card"},el("div",{class:"k"},k),
+      el("div",{class:"vs-pair"},el("span",{class:"u"},uv==null?"—":uv),el("span",{class:"x"},"vs"),el("span",{class:"r"},rv==null?"—":rv)),
+      el("div",{class:"vs-names"},el("span",{},"♛ UT"),el("span",{},RIVAL)),
+      diff?el("div",{class:"vs-diff "+(diff.startsWith("UT 多")?"up-good":(diff.startsWith("UT 少")?"down-bad":""))},diff):null);
+  };
+  const avgE=list=>hasE(list)?Math.round(sumE(list)/list.filter(x=>x.entries!=="").length*10)/10:null;
+  const cards=el("div",{class:"vs-cards"},
+    pair("場次",u.length,r.length," 場"),
+    pair("人次（總買入）",fmtV(u,sumE),fmtV(r,sumE)," 人次"),
+    pair("換算桌數",fmtV(u,sumT),fmtV(r,sumT)," 桌"),
+    pair("平均每場人次",avgE(u),avgE(r)," 人次"));
+  const lvls=[...REG,"其他"];
+  const cnt=(list,l)=>list.filter(x=>lvOf(x.level)===l);
+  const rows=lvls.filter(l=>cnt(u,l).length||cnt(r,l).length).map(l=>{
+    const a=cnt(u,l), b=cnt(r,l); const d=a.length-b.length;
+    return el("tr",{},el("td",{class:"name",style:"cursor:default"},l),
+      el("td",{class:"u"},a.length||"·"),el("td",{class:"r"},b.length||"·"),
+      el("td",{class:d>0?"up-good":(d<0?"down-bad":"")},d===0?"=":(d>0?"+"+d:d)),
+      el("td",{class:"u"},hasE(a)?sumE(a):"—"),el("td",{class:"r"},hasE(b)?sumE(b):"—"),
+      el("td",{class:"u"},avgE(a)==null?"—":avgE(a)),el("td",{class:"r"},avgE(b)==null?"—":avgE(b)));
+  });
+  const table=el("div",{class:"scroll",style:"margin-top:16px"},el("table",{class:"grid vs"},
+    el("thead",{},el("tr",{},el("th",{style:"text-align:left"},"級別"),el("th",{class:"u"},"UT 場次"),el("th",{class:"r"},"市政 場次"),el("th",{},"場次差"),el("th",{class:"u"},"UT 人次"),el("th",{class:"r"},"市政 人次"),el("th",{class:"u"},"UT 平均"),el("th",{class:"r"},"市政 平均"))),
+    el("tbody",{},...rows)));
+  /* timeline: start hour 09:00 -> next 09:00 */
+  const toMin=t=>{const m=String(t||"").match(/(\d{1,2}):(\d{2})/); if(!m) return null; let v=+m[1]*60+ +m[2]; v-=540; if(v<0) v+=1440; return v;};
+  const ns="http://www.w3.org/2000/svg", W=900, H=110, pl=70, pr=10;
+  const svg=document.createElementNS(ns,"svg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("width",W); svg.setAttribute("height",H); svg.setAttribute("role","img"); svg.setAttribute("aria-label","兩家開賽時間分布");
+  const mk=(t,a)=>{const e=document.createElementNS(ns,t); for(const k in a) e.setAttribute(k,a[k]); return e;};
+  const x=m=>pl+(W-pl-pr)*m/1440;
+  for(let h=0;h<=24;h+=3){ svg.append(mk("line",{x1:x(h*60),x2:x(h*60),y1:14,y2:H-22,stroke:"rgba(244,236,216,.12)"})); const t=mk("text",{x:x(h*60),y:H-6,"text-anchor":"middle",fill:"#c9c1ab"}); t.textContent=String((h+9)%24).padStart(2,"0")+":00"; svg.append(t); }
+  [[ME,u,30,"#ffd447"],[RIVAL,r,64,"#f28b82"]].forEach(([name,list,y,c])=>{
+    const lab=mk("text",{x:4,y:y+4,fill:c}); lab.textContent=name===ME?"♛ UT":name; svg.append(lab);
+    svg.append(mk("line",{x1:pl,x2:W-pr,y1:y,y2:y,stroke:"rgba(244,236,216,.2)"}));
+    list.forEach(g=>{ const m=toMin(g.announced||g.start); if(m==null) return; const n=num(g.entries); const rr=n?Math.max(4,Math.min(12,3+n/3)):5; const ci=mk("circle",{cx:x(m),cy:y,r:rr,fill:c,"fill-opacity":".75",stroke:"#0b3325"}); const tt=document.createElementNS(ns,"title"); tt.textContent=`${name} ${g.level} #${g.no} 開賽 ${g.announced||g.start}${g.entries?"・"+g.entries+" 人次":""}`; ci.append(tt); svg.append(ci); });
+  });
+  const tl=el("div",{},el("h2",{style:"margin-top:22px"},"開賽時間分布"),el("div",{class:"tl"},svg),el("div",{class:"vs-legend"},el("span",{},el("i",{style:"background:#ffd447"}),"UT Poker"),el("span",{},el("i",{style:"background:#f28b82"}),RIVAL),el("span",{},"圓越大＝人次越多")));
+  /* daily trend */
+  const tdays=days.slice().reverse().slice(-14);
+  const trow=tdays.map(d=>{const a=state.games.filter(x=>x.day===d&&x.assoc===ME), b=state.games.filter(x=>x.day===d&&x.assoc===RIVAL);
+    return el("tr",{},el("td",{class:"name",style:"cursor:default"},d.slice(5).replace("-","/")),el("td",{class:"u"},a.length||"·"),el("td",{class:"r"},b.length||"·"),el("td",{class:"u"},hasE(a)?sumE(a):"—"),el("td",{class:"r"},hasE(b)?sumE(b):"—"));});
+  const trend=el("div",{},el("h2",{style:"margin-top:22px"},"每日對照"),el("div",{class:"scroll"},el("table",{class:"grid vs"},
+    el("thead",{},el("tr",{},el("th",{style:"text-align:left"},"日期"),el("th",{class:"u"},"UT 場次"),el("th",{class:"r"},"市政 場次"),el("th",{class:"u"},"UT 人次"),el("th",{class:"r"},"市政 人次"))),
+    el("tbody",{},...trow.reverse()))));
+  body.replaceChildren(cards,table,tl,trend);
+}
+
 function monthStart(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
 function fmt(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function renderCalendar(){
@@ -489,7 +581,7 @@ function renderTrend(){
   body.replaceChildren(el("div",{class:"scroll"},svg),legend,el("div",{class:"scroll",style:"margin-top:16px"},el("table",{class:"grid"},el("thead",{},head),el("tbody",{},...rows))));
 }
 
-function renderAll(){ setStatus(); renderDaily(); renderCalendar(); renderPromos(); renderTrend(); }
+function renderAll(){ setStatus(); renderVs(); renderDaily(); renderCalendar(); renderPromos(); renderTrend(); }
 
 /* ---------- data ---------- */
 function apply(key, payload, result){
@@ -530,13 +622,14 @@ async function loadAll(){
 function boot(){ renderAll(); loadAll(); setInterval(()=>{ if(!document.hidden) loadAll(); }, 900000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadAll(); }); }
 
 /* ---------- tabs ---------- */
-const VIEWS=["daily","calendar","promos","trend"];
+const VIEWS=["vs","daily","calendar","promos","trend"];
 function show(v){
-  if (!VIEWS.includes(v)) v="daily";
+  if (!VIEWS.includes(v)) v="vs";
   VIEWS.forEach(x=>{ document.getElementById("view-"+x).hidden = x!==v; document.getElementById("tab-"+x).setAttribute("aria-selected", String(x===v)); });
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{ location.hash=b.dataset.view; show(b.dataset.view); }));
 window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
+document.getElementById("vsSel").addEventListener("change",e=>{state.vsDay=e.target.value; renderVs();});
 document.getElementById("daySel").addEventListener("change",e=>{state.day=e.target.value; state.selAssoc=""; renderDaily();});
 document.getElementById("prevM").addEventListener("click",()=>{ if(!state.month) return; state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1); state.sel=null; renderCalendar(); });
 document.getElementById("nextM").addEventListener("click",()=>{ if(!state.month) return; state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1); state.sel=null; renderCalendar(); });
