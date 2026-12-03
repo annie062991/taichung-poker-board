@@ -326,6 +326,10 @@ function renderDaily(){
   const levels=[...REG,"其他"];
   const count=(a,l)=>g.filter(x=>x.assoc===a&&(l==null||lvOf(x.level)===l)).length;
   const countAll=l=>g.filter(x=>lvOf(x.level)===l).length;
+  const num=v=>{const n=parseFloat(v); return isNaN(n)?0:n;};
+  const hasEnt=a=>g.some(x=>x.assoc===a&&x.entries!=="");
+  const ent=a=>g.filter(x=>x.assoc===a).reduce((s,x)=>s+num(x.entries),0);
+  const tbl=a=>g.filter(x=>x.assoc===a).reduce((s,x)=>s+num(x.tables),0);
   const ranked=assocs.filter(a=>count(a)>0).sort((a,b)=>count(b)-count(a));
   const mine=count(ME), top=ranked[0];
   const rank = mine ? ranked.filter(a=>count(a)>mine).length+1 : null;
@@ -342,6 +346,8 @@ function renderDaily(){
   if (mine){
     if (rank===1){ lines.push(el("div",{class:"ut-line"},"領先第 2 名 ",chaser?el("b",{class:"up-good"},"+"+(mine-count(chaser))+" 場"):"—",chaser?"（"+chaser+"）":"")); }
     else { lines.push(el("div",{class:"ut-line"},"距第 1 名 ",el("b",{class:"down-bad"},(count(top)-mine)+" 場"),"（"+top+"）")); if(target&&target!==top) lines.push(el("div",{class:"ut-line"},"追上前一名還差 ",el("b",{},(count(target)-mine)+" 場"),"（"+target+"）")); }
+    const entLine=[ME,...ranked.filter(a=>a!==ME&&hasEnt(a))].map(a=>hasEnt(a)?((a===ME?"UT":a)+" "+ent(a)+" 人次・"+tbl(a)+" 桌"):((a===ME?"UT":a)+" 人次待後台資料")).join("　");
+    lines.push(el("div",{class:"ut-line"},"人次：",el("b",{},entLine)));
     lines.push(el("div",{class:"ut-line"},"其他協會平均 ",el("b",{},(Math.round(othersAvg*10)/10)+" 場"),"，UT 是 ",el("b",{class:ratio>=1?"up-good":"down-bad"},(Math.round(ratio*10)/10)+" 倍")));
   }
   const utLevels = levels.filter(l=>count(ME,l)>0); const utUnclassified = g.filter(x=>x.assoc===ME&&lvOf(x.level)===null).length;
@@ -358,13 +364,15 @@ function renderDaily(){
   );
   const order=[ME, ...assocs.filter(a=>a!==ME).sort((a,b)=>count(b)-count(a)||assocs.indexOf(a)-assocs.indexOf(b))].filter(a=>assocs.includes(a));
   const avg=l=>{ if(!others.length) return 0; const v=others.reduce((s,a)=>s+count(a,l),0)/others.length; return Math.round(v*10)/10; };
-  const thead=el("tr",{},el("th",{style:"text-align:left"},"協會"),el("th",{},"總場次"),...levels.map(l=>el("th",{},l)));
+  const thead=el("tr",{},el("th",{style:"text-align:left"},"協會"),el("th",{},"總場次"),el("th",{},"人次"),el("th",{},"換算桌數"),...levels.map(l=>el("th",{},l)));
   const rowFor=a=>el("tr",{class:(a===ME?"me":"")+(state.selAssoc===a?" sel":"")},
     el("td",{class:"name",tabindex:"0",onclick:()=>{state.selAssoc=state.selAssoc===a?"":a;renderDaily();},onkeydown:e=>{if(e.key==="Enter"){state.selAssoc=state.selAssoc===a?"":a;renderDaily();}}},el("span",{class:"sw",cvar:color(a)}),label(a)),
     el("td",{},count(a)?el("b",{},count(a)):el("span",{class:"zero"},"-")),
+    el("td",{},hasEnt(a)?el("b",{},ent(a)):el("span",{class:"zero"},"—")),
+    el("td",{},hasEnt(a)?tbl(a):el("span",{class:"zero"},"—")),
     ...levels.map(l=>{const n=count(a,l);return el("td",{},n?el("span",{class:"chip",cvar:color(a)},n):el("span",{class:"zero"},"·"));}));
   const rows=[];
-  if (order[0]===ME){ rows.push(rowFor(ME)); rows.push(el("tr",{class:"avg"},el("td",{class:"name",style:"cursor:default"},"其他協會平均（有開賽）"),el("td",{},Math.round(othersAvg*10)/10),...levels.map(l=>el("td",{},avg(l)||"·")))); }
+  if (order[0]===ME){ rows.push(rowFor(ME)); rows.push(el("tr",{class:"avg"},el("td",{class:"name",style:"cursor:default"},"其他協會平均（有開賽）"),el("td",{},Math.round(othersAvg*10)/10),el("td",{},"·"),el("td",{},"·"),...levels.map(l=>el("td",{},avg(l)||"·")))); }
   order.filter(a=>a!==ME).forEach(a=>rows.push(rowFor(a)));
   const table=el("div",{class:"scroll"},el("table",{class:"grid"},el("thead",{},thead),el("tbody",{},...rows)));
   const max=Math.max(1,...assocs.map(a=>count(a)));
@@ -377,6 +385,7 @@ function renderDaily(){
       el("span",{class:"no"},"#"+(x.no||"?")),el("div",{class:"lv"},x.level),
       el("div",{class:"ln"},"開賽 "+(x.start||"—")+(x.announced?"（公告）":"")),
       el("div",{class:"ln"},"截買 "+(x.close||"—")),
+      x.entries!==""?el("div",{class:"ln"},"人次 "+x.entries+"・"+(x.tables||"?")+" 桌"):null,
       (x.note && !/限動|貼文|使用者|場館提供|看到|推的|IG/.test(x.note))?el("div",{class:"nt"},x.note):null))):el("p",{class:"hint"},"這天沒有記到場次。"));
   }
   body.replaceChildren(...parts);
@@ -485,7 +494,7 @@ function renderAll(){ setStatus(); renderDaily(); renderCalendar(); renderPromos
 /* ---------- data ---------- */
 function apply(key, payload, result){
   const rows=rowsOf(payload);
-  if (key==="games") state.games=toObjs(rows,["day","assoc","level","no","close","mins","start","src","posted","note","announced"]).map(g=>({...g,day:normDate(g.day)}));
+  if (key==="games") state.games=toObjs(rows,["day","assoc","level","no","close","mins","start","src","posted","note","announced","entries","tables"]).map(g=>({...g,day:normDate(g.day)}));
   if (key==="cal") state.cal=toObjs(rows,["date","dow","time","assoc","name","type","fee","pool","close","note","src","status"]).map(e=>({...e,date:normDate(e.date)})).filter(e=>e.date);
   if (key==="promos") state.promos=toObjs(rows,["assoc","name","type","start","end","detail","src","checked","status"]);
   if (key==="assoc") state.assoc=toObjs(rows,["account","name","full"]);
