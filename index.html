@@ -456,7 +456,7 @@ function renderVs(){
       el("td",{class:"u"},hasE(a)?sumE(a):"—"),el("td",{class:"r"},hasE(b)?sumE(b):"—"));
   });
   const table=el("div",{class:"scroll",style:"margin-top:16px"},el("table",{class:"grid vs"},
-    el("thead",{},el("tr",{},el("th",{style:"text-align:left"},"級別"),el("th",{class:"u"},"UT 場次"),el("th",{class:"r"},"市政 場次"),el("th",{},"場次差"),el("th",{class:"u"},"UT 人次"),el("th",{class:"r"},"市政 人次")))),
+    el("thead",{},el("tr",{},el("th",{style:"text-align:left"},"級別"),el("th",{class:"u"},"UT 場次"),el("th",{class:"r"},"市政 場次"),el("th",{},"場次差"),el("th",{class:"u"},"UT 人次"),el("th",{class:"r"},"市政 人次"))),
     el("tbody",{},...rows)));
   /* timeline: start hour 09:00 -> next 09:00 */
   const toMin=t=>{const m=String(t||"").match(/(\d{1,2}):(\d{2})/); if(!m) return null; let v=+m[1]*60+ +m[2]; v-=540; if(v<0) v+=1440; return v;};
