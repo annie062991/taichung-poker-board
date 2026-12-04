@@ -73,8 +73,8 @@ h1 .h1-sub{font-size:.62em;color:var(--ivory-dim);font-weight:600;margin-left:6p
 .up.ut{background:rgba(255,212,71,.18);border-left-color:#ffd447}
 .up.ut .n{color:#ffd447}
 .pr.ut{background:linear-gradient(170deg,#fff6d1,#ffe58a);box-shadow:0 0 0 3px #ffd447}
-.vs-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
-@media (max-width:720px){.vs-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vs-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:720px){.vs-cards{grid-template-columns:1fr}}
 .vs-card{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
 .vs-card .k{font-size:12px;color:var(--ivory-dim);letter-spacing:.05em}
 .vs-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:baseline;margin-top:4px}
@@ -445,8 +445,7 @@ function renderVs(){
   const cards=el("div",{class:"vs-cards"},
     pair("場次",u.length,r.length," 場"),
     pair("人次（總買入）",fmtV(u,sumE),fmtV(r,sumE)," 人次"),
-    pair("換算桌數",fmtV(u,sumT),fmtV(r,sumT)," 桌"),
-    pair("平均每場人次",avgE(u),avgE(r)," 人次"));
+    pair("換算桌數",fmtV(u,sumT),fmtV(r,sumT)," 桌"));
   const lvls=[...REG,"其他"];
   const cnt=(list,l)=>list.filter(x=>lvOf(x.level)===l);
   const rows=lvls.filter(l=>cnt(u,l).length||cnt(r,l).length).map(l=>{
@@ -454,11 +453,10 @@ function renderVs(){
     return el("tr",{},el("td",{class:"name",style:"cursor:default"},l),
       el("td",{class:"u"},a.length||"·"),el("td",{class:"r"},b.length||"·"),
       el("td",{class:d>0?"up-good":(d<0?"down-bad":"")},d===0?"=":(d>0?"+"+d:d)),
-      el("td",{class:"u"},hasE(a)?sumE(a):"—"),el("td",{class:"r"},hasE(b)?sumE(b):"—"),
-      el("td",{class:"u"},avgE(a)==null?"—":avgE(a)),el("td",{class:"r"},avgE(b)==null?"—":avgE(b)));
+      el("td",{class:"u"},hasE(a)?sumE(a):"—"),el("td",{class:"r"},hasE(b)?sumE(b):"—"));
   });
   const table=el("div",{class:"scroll",style:"margin-top:16px"},el("table",{class:"grid vs"},
-    el("thead",{},el("tr",{},el("th",{style:"text-align:left"},"級別"),el("th",{class:"u"},"UT 場次"),el("th",{class:"r"},"市政 場次"),el("th",{},"場次差"),el("th",{class:"u"},"UT 人次"),el("th",{class:"r"},"市政 人次"),el("th",{class:"u"},"UT 平均"),el("th",{class:"r"},"市政 平均"))),
+    el("thead",{},el("tr",{},el("th",{style:"text-align:left"},"級別"),el("th",{class:"u"},"UT 場次"),el("th",{class:"r"},"市政 場次"),el("th",{},"場次差"),el("th",{class:"u"},"UT 人次"),el("th",{class:"r"},"市政 人次")))),
     el("tbody",{},...rows)));
   /* timeline: start hour 09:00 -> next 09:00 */
   const toMin=t=>{const m=String(t||"").match(/(\d{1,2}):(\d{2})/); if(!m) return null; let v=+m[1]*60+ +m[2]; v-=540; if(v<0) v+=1440; return v;};
